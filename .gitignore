@@ -8,3 +8,4 @@ __pycache__/
 .postman/
 postman/environments/
 postman/globals/
+pytest_cache/
