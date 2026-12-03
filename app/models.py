@@ -24,4 +24,3 @@ class Task(Base):
     done: Mapped[bool] = mapped_column(default=False)
     due_date: Mapped[datetime | None] = mapped_column(nullable=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
- 
