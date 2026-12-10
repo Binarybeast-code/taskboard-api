@@ -25,6 +25,7 @@ class Task(Base):
     due_date: Mapped[datetime | None] = mapped_column(nullable=True)
     owner_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
 
+
 class Conversation(Base):
     __tablename__ = "conversations"
 

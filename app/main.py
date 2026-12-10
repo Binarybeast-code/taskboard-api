@@ -8,7 +8,6 @@ from app.routers import tasks, auth, agent
 import logging
 
 
-
 logging.basicConfig(level=logging.INFO)
 # Base.metadata.create_all(bind=engine)
 

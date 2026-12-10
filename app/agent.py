@@ -90,7 +90,7 @@ def run_agent(message: str, db: Session, user: models.User) -> str:
     client = anthropic.Anthropic(
         api_key=settings.anthropic_api_key, timeout=30.0, max_retries=2
     )
-    messages = [{"role": "user", "content": message}]
+    messages = list(history or []) + [{"role": "user", "content": "message"}]
 
     for _ in range(MAX_STEPS):
         response = client.messages.create(
