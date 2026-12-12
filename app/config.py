@@ -9,6 +9,8 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 30
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-haiku-5-5"
+    daily_token_limit: int = 50000
+    rate_limit_per_minute: int = 50
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

@@ -1,5 +1,6 @@
-from sqlalchemy import select
+from sqlalchemy import select, func
 from sqlalchemy.orm import Session
+from datetime import datetime, timedelta, timezone
 
 from app import models
 
@@ -83,3 +84,48 @@ def save_exchange(
         )
     )
     db.commit()
+
+
+def record_usage(
+    db: Session, user: models.user, input_tokens: int, output_tokens: int
+) -> None:
+    db.add(
+        models.UsageRecord(
+            user_id=user.id, input_tokens=input_tokens, output_tokens=output_tokens
+        )
+    )
+
+    db.commit()
+
+
+def tokens_used_today(db: Session, user: models.User) -> int:
+    start_of_day = datetime.now(timezone.utc).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    total = db.scalar(
+        select(
+            func.coalesce(
+                func.sum(
+                    models.UsageRecord.input_tokens + models.UsageRecord.output_tokens
+                ),
+                0,
+            )
+        ).where(
+            models.UsageRecord.user_id == user.id,
+            models.UsageRecord.created_at >= start_of_day,
+        )
+    )
+    return int(total)
+
+
+def request_in_last_minute(db: Session, user: models.User):
+    since = datetime.now(timezone.utc) - timedelta(seconds=60)
+
+    return db.scalar(
+        select(func.count())
+        .select_from(models.UsageRecord)
+        .where(
+            models.UsageRecord.user_id == user.id,
+            models.UsageRecord.created_at >= since,
+        )
+    )

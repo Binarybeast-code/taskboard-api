@@ -7,9 +7,19 @@ from sqlalchemy.orm import Session
 from app import models
 from app.config import settings
 
+from dataclasses import dataclass
+
 logger = logging.getLogger(__name__)
 
 MAX_STEPS = 5
+
+
+@dataclass
+class AgentResult:
+    reply: str
+    input_tokens: int
+    output_tokens: int
+
 
 SYSTEM_PROMPT = (
     "You are the assistant inside TaskBoard, a to-do app. "
@@ -86,11 +96,13 @@ def run_tool(name: str, args: dict, db: Session, user: models.User) -> str:
     raise ValueError(f"Unknown tool: {name}")
 
 
-def run_agent(message: str, db: Session, user: models.User) -> str:
+def run_agent(message: str, db, user, history=None) -> AgentResult:
     client = anthropic.Anthropic(
         api_key=settings.anthropic_api_key, timeout=30.0, max_retries=2
     )
     messages = list(history or []) + [{"role": "user", "content": "message"}]
+    input_tokens = 0
+    output_tokens = 0
 
     for _ in range(MAX_STEPS):
         response = client.messages.create(
@@ -100,9 +112,12 @@ def run_agent(message: str, db: Session, user: models.User) -> str:
             tools=TOOLS,
             messages=messages,
         )
+        input_tokens += response.usage.input_tokens
+        output_tokens += response.usage.output_tokens
 
         if response.stop_reason != "tool_use":
-            return "".join(b.text for b in response.content if b.type == "text")
+            reply = "".join(b.text for b in response.content if b.type == "text")
+            return AgentResult(reply, input_tokens, output_tokens)
 
         messages.append({"role": "assistant", "content": response.content})
 
@@ -127,4 +142,6 @@ def run_agent(message: str, db: Session, user: models.User) -> str:
             )
         messages.append({"role": "user", "content": results})
 
-    return "I couldn't finish that within the step limit."
+    return AgentResult(
+        "I coundn't finish that within the step limits", input_tokens, output_tokens
+    )

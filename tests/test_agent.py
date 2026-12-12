@@ -1,6 +1,7 @@
 import pytest
 
 from app.config import settings
+from app.agent import AgentResult
 
 
 def test_agent_requires_login(client):
@@ -27,7 +28,7 @@ def fake_agent(monkeypatch):
     def fake_run_agent(message, db, user, history=None):
 
         calls.append({"message": message, "history": history})
-        return f"echo: {message}"
+        return AgentResult(f"echo: {message}", 100, 50)
 
 
     monkeypatch.setattr("app.routers.agent.run_agent", fake_run_agent)
@@ -84,3 +85,34 @@ def test_other_user_cannot_use_my_conversation(client, make_headers, fake_agent)
         headers=bob,
     )
     assert response.status_code == 404
+
+
+def test_daily_token_cap_returns_429(client, make_headers, fake_agent, monkeypatch):
+    monkeypatch.setattr(settings, "daily_token_limit",150)
+    headers = make_headers("alice")
+
+    first = client.post("/agent/chat", json={"message": "one"}, headers=headers)
+    assert first.status_code == 200
+
+    second = client.post("/agent/chat", json={"message": "second"}, headers=headers)
+    assert second.status_code == 429
+
+def test_rate_limit_returns_429(client, make_headers, fake_agent, monkeypatch):
+    monkeypatch.setattr(settings, "rate_limit_per_minute", 2)
+    headers = make_headers("alice")
+
+    for _ in range(2):
+        response = client.post("/agent/chat", json={"message": "Hi"}, headers=headers)
+        assert response.status_code == 200
+
+    third = client.post("/agent/chat", json={"message": "Hi"}, headers=headers)
+    assert third.status_code == 429
+
+def test_limits_are_per_user(client, make_headers, fake_agent, monkeypatch):
+    monkeypatch.setattr(settings, "rate_limit_per_minute", 1)
+    alice = make_headers("alice")
+    bob = make_headers("bob")
+
+    assert client.post("/agent/chat", json={"message": "hi"}, headers=alice).status_code == 200
+    assert client.post("/agent/chat", json={"message": "hi"}, headers=alice).status_code == 429
+    assert client.post("/agent/chat", json={"message": "hi"}, headers=bob).status_code == 200
